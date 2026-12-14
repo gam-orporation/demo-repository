@@ -1,0 +1,193 @@
+import arcade
+from PIL import Image, ImageDraw
+
+WIDTH = 800
+HEIGHT = 500
+TILE = 50
+TITLE = "Стартовая комната"
+
+ROOM = [
+    "################",
+    "#..............#",
+    "#..............#",
+    "#....######....#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "#..............#",
+    "################",
+]
+
+
+def make_wall_texture(size):
+    img = Image.new("RGBA", (size, size), (68, 63, 72, 255))
+    draw = ImageDraw.Draw(img)
+
+    draw.rectangle([0, 0, size - 1, 2], fill=(112, 105, 118, 255))
+    draw.rectangle([0, size // 2, size - 1, size // 2 + 1], fill=(42, 38, 45, 255))
+    draw.rectangle([0, size - 2, size - 1, size - 1], fill=(35, 32, 38, 255))
+
+    mid_x = size // 2
+    draw.rectangle([mid_x, 2, mid_x + 1, size // 2], fill=(42, 38, 45, 255))
+    draw.rectangle([size // 4, size // 2 + 2, size // 4 + 1, size - 2], fill=(42, 38, 45, 255))
+    draw.rectangle([(size * 3) // 4, size // 2 + 2, (size * 3) // 4 + 1, size - 2], fill=(42, 38, 45, 255))
+
+    for y in range(3, size - 2, 4):
+        for x in range(2, size - 2, 5):
+            if (x + y) % 8 == 0:
+                draw.point((x, y), fill=(86, 80, 92, 255))
+            elif (x * y) % 7 == 0:
+                draw.point((x, y), fill=(52, 48, 56, 255))
+
+    return arcade.Texture(img)
+
+
+def make_floor_texture(size):
+    img = Image.new("RGBA", (size, size), (96, 86, 76, 255))
+    draw = ImageDraw.Draw(img)
+
+    draw.rectangle([0, 0, size - 1, size - 1], outline=(66, 59, 52, 255))
+    draw.line([1, 1, size - 2, 1], fill=(118, 107, 95, 255))
+    draw.line([1, 1, 1, size - 2], fill=(112, 101, 90, 255))
+
+    draw.point((12, 14), fill=(76, 68, 60, 255))
+    draw.point((13, 14), fill=(76, 68, 60, 255))
+    draw.point((34, 31), fill=(114, 103, 91, 255))
+    draw.point((28, 38), fill=(76, 68, 60, 255))
+
+    return arcade.Texture(img)
+
+
+class Player(arcade.Sprite):
+    def __init__(self, x, y):
+        super().__init__(scale=0.65)
+        self.center_x = x
+        self.center_y = y
+        self.speed = 200
+        self.look_left = False
+
+        self.idle_right = arcade.load_texture(
+            ":resources:images/animated_characters/male_person/malePerson_idle.png"
+        )
+        self.walk_right = []
+        for i in range(8):
+            tex = arcade.load_texture(
+                f":resources:images/animated_characters/male_person/malePerson_walk{i}.png"
+            )
+            self.walk_right.append(tex)
+
+        self.idle_left = self.idle_right.flip_horizontally()
+        self.walk_left = []
+        for tex in self.walk_right:
+            self.walk_left.append(tex.flip_horizontally())
+
+        self.texture = self.idle_right
+        self.frame_num = 0
+        self.timer = 0.0
+
+    def move(self, dt, keys):
+        dx = 0
+        dy = 0
+
+        if arcade.key.LEFT in keys or arcade.key.A in keys:
+            dx -= 1
+        if arcade.key.RIGHT in keys or arcade.key.D in keys:
+            dx += 1
+        if arcade.key.UP in keys or arcade.key.W in keys:
+            dy += 1
+        if arcade.key.DOWN in keys or arcade.key.S in keys:
+            dy -= 1
+
+        if dx != 0 and dy != 0:
+            dx *= 0.7
+            dy *= 0.7
+
+        self.change_x = dx * self.speed * dt
+        self.change_y = dy * self.speed * dt
+
+        if dx < 0:
+            self.look_left = True
+        elif dx > 0:
+            self.look_left = False
+
+        is_moving = (dx != 0) or (dy != 0)
+        if is_moving:
+            self.timer += dt
+            if self.timer >= 0.1:
+                self.timer = 0.0
+                self.frame_num = (self.frame_num + 1) % len(self.walk_right)
+
+            if self.look_left:
+                self.texture = self.walk_left[self.frame_num]
+            else:
+                self.texture = self.walk_right[self.frame_num]
+        else:
+            self.frame_num = 0
+            self.timer = 0.0
+            if self.look_left:
+                self.texture = self.idle_left
+            else:
+                self.texture = self.idle_right
+
+
+class GameWindow(arcade.Window):
+    def __init__(self):
+        super().__init__(WIDTH, HEIGHT, TITLE)
+        arcade.set_background_color((24, 22, 26))
+        self.keys = set()
+        self.walls = arcade.SpriteList(use_spatial_hash=True)
+        self.floors = arcade.SpriteList()
+        self.players = arcade.SpriteList()
+
+        wall_tex = make_wall_texture(TILE)
+        floor_tex = make_floor_texture(TILE)
+
+        rows = len(ROOM)
+        cols = len(ROOM[0])
+
+        for r in range(rows):
+            for c in range(cols):
+                cell = ROOM[rows - 1 - r][c]
+                cx = c * TILE + TILE // 2
+                cy = r * TILE + TILE // 2
+
+                if cell == "#":
+                    wall = arcade.Sprite(wall_tex)
+                    wall.center_x = cx
+                    wall.center_y = cy
+                    self.walls.append(wall)
+                else:
+                    floor = arcade.Sprite(floor_tex)
+                    floor.center_x = cx
+                    floor.center_y = cy
+                    self.floors.append(floor)
+
+        self.player = Player(WIDTH // 2, HEIGHT // 2)
+        self.players.append(self.player)
+        self.physics = arcade.PhysicsEngineSimple(self.player, self.walls)
+
+    def on_key_press(self, key, modifiers):
+        self.keys.add(key)
+
+    def on_key_release(self, key, modifiers):
+        self.keys.discard(key)
+
+    def on_update(self, delta_time):
+        self.player.move(delta_time, self.keys)
+        self.physics.update()
+
+    def on_draw(self):
+        self.clear()
+        self.floors.draw()
+        self.walls.draw()
+        self.players.draw()
+
+
+def main():
+    GameWindow()
+    arcade.run()
+
+
+if __name__ == "__main__":
+    main()
