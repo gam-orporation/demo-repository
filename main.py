@@ -1,4 +1,6 @@
+from rooms import rrandomroom
 import arcade
+import random
 from PIL import Image, ImageDraw
 
 WIDTH = 800
@@ -7,16 +9,16 @@ TILE = 50
 TITLE = "Стартовая комната"
 
 ROOM = [
-    "################",
+    "#######..#######",
     "#..............#",
     "#..............#",
     "#....######....#",
+    "................",
+    "................",
     "#..............#",
     "#..............#",
     "#..............#",
-    "#..............#",
-    "#..............#",
-    "################",
+    "#######..#######",
 ]
 
 
@@ -65,22 +67,46 @@ class Sword(arcade.Sprite):
         self.texture_default = arcade.load_texture("данжион асеты/3/Separated Files/fc1456.png")
         self.center_x = 0
         self.center_y = 0
+        self.animation_step = 0
+        self.lookleft1 = None
 
     def update(self, dt, x, y, lookleft, keys):
-        if lookleft is True:
-            self.center_x = x - 35
-            self.texture = self.texture_default.flip_horizontally()
+        if (not arcade.key.W in keys and not arcade.key.UP in keys) and (not arcade.key.S in keys and not arcade.key.DOWN in keys):
+            if lookleft is True:
+                self.center_x = x - 35
+                self.texture = self.texture_default.flip_horizontally()
+            else:
+                self.center_x = x + 35
+                self.texture = self.texture_default
+            self.angle = 0
+            self.center_y = y - 10
         else:
-            self.center_x = x + 35
-            self.texture = self.texture_default
-        self.center_y = y - 10
+            if arcade.key.W in keys or arcade.key.UP in keys:
+                self.center_x = x
+                self.center_y = y + 35
+                if lookleft:
+                    self.texture = self.texture_default
+                    self.angle = (270 + 45)
+                else:
+                    self.texture = self.texture_default.flip_horizontally()
+                    self.angle = -(270 + 45)
+            else:
+                if arcade.key.S in keys or arcade.key.DOWN in keys:
+                    self.center_x = x
+                    self.center_y = y - 50
+                    if lookleft:
+                        self.texture = self.texture_default
+                        self.angle = (270 + 45) - 180
+                    else:
+                        self.texture = self.texture_default.flip_horizontally()
+                        self.angle = -(270 + 45) - 180
         if arcade.key.SPACE in keys:
-            ...
+            ...                         #Напишите тут анимку
 
 
 class Player(arcade.Sprite):
     def __init__(self, x, y, health, max_health):
-        super().__init__(scale=0.65)
+        super().__init__(scale=0.5)
         self.center_x = x
         self.center_y = y
         self.health = health
@@ -165,16 +191,22 @@ class GameWindow(arcade.Window):
         self.hitboxes = arcade.SpriteList()
         self.sword = Sword()
         self.weapons.append(self.sword)
-
+        self.rooms_count = random.randint(4, 10)
+        self.unique_room = random.randint(1, 2)
+        self.current_room = ROOM
+        self.player = Player(WIDTH // 2, HEIGHT // 2, 100, 100)
+        self.players.append(self.player)
+    
+    def setup(self):
         wall_tex = make_wall_texture(TILE)
         floor_tex = make_floor_texture(TILE)
 
-        rows = len(ROOM)
-        cols = len(ROOM[0])
+        rows = len(self.current_room)
+        cols = len(self.current_room[0])
 
         for r in range(rows):
             for c in range(cols):
-                cell = ROOM[rows - 1 - r][c]
+                cell = self.current_room[rows - 1 - r][c]
                 cx = c * TILE + TILE // 2
                 cy = r * TILE + TILE // 2
 
@@ -188,9 +220,6 @@ class GameWindow(arcade.Window):
                     floor.center_x = cx
                     floor.center_y = cy
                     self.floors.append(floor)
-
-        self.player = Player(WIDTH // 2, HEIGHT // 2, 100, 100)
-        self.players.append(self.player)
         self.physics = arcade.PhysicsEngineSimple(self.player, self.walls)
 
     def on_key_press(self, key, modifiers):
@@ -202,6 +231,12 @@ class GameWindow(arcade.Window):
     def on_update(self, delta_time):
         self.player.move(delta_time, self.keys)
         self.weapons.update(delta_time, self.player.center_x, self.player.center_y, self.player.look_left, self.keys)
+        if (0 > self.player.center_x or self.player.center_x > WIDTH) or (0 > self.player.center_y or self.player.center_y > HEIGHT):
+            self.current_room = rrandomroom(random.choice([1, 1, 1, 1, 1, 1, 1, 1, 1, 2]) if self.unique_room == 1 else 1)
+            self.walls = arcade.SpriteList(use_spatial_hash=True)
+            self.floors = arcade.SpriteList()
+            self.player.center_x, self.player.center_y = WIDTH // 2, HEIGHT // 2
+            self.setup()
         self.physics.update()
 
     def on_draw(self):
@@ -213,7 +248,7 @@ class GameWindow(arcade.Window):
 
 
 def main():
-    GameWindow()
+    GameWindow().setup()
     arcade.run()
 
 
