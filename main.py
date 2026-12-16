@@ -61,19 +61,21 @@ def make_floor_texture(size):
 
 class Sword(arcade.Sprite):
     def __init__(self):
-        super().__init__(scale=1)
-        self.texture = arcade.load_texture(":resources:images/space_shooter/laserBlue01.png")
+        super().__init__(scale=0.5)
+        self.texture_default = arcade.load_texture("данжион асеты/3/Separated Files/fc1456.png")
         self.center_x = 0
         self.center_y = 0
 
     def update(self, dt, x, y, lookleft, keys):
         if lookleft is True:
-            self.center_x = x - 45
+            self.center_x = x - 35
+            self.texture = self.texture_default.flip_horizontally()
         else:
-            self.center_x = x + 45
+            self.center_x = x + 35
+            self.texture = self.texture_default
         self.center_y = y - 10
         if arcade.key.SPACE in keys:
-            arcade.draw_rect_filled(arcade.rect.XYWH(self.center_x - 40, self.center_y, 80 , 80), arcade.color.WHITE)
+            ...
 
 
 class Player(arcade.Sprite):
@@ -160,6 +162,7 @@ class GameWindow(arcade.Window):
         self.floors = arcade.SpriteList()
         self.players = arcade.SpriteList()
         self.weapons = arcade.SpriteList()
+        self.hitboxes = arcade.SpriteList()
         self.sword = Sword()
         self.weapons.append(self.sword)
 
