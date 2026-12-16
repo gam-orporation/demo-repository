@@ -59,6 +59,23 @@ def make_floor_texture(size):
     return arcade.Texture(img)
 
 
+class Sword(arcade.Sprite):
+    def __init__(self):
+        super().__init__(scale=1)
+        self.texture = arcade.load_texture(":resources:images/space_shooter/laserBlue01.png")
+        self.center_x = 0
+        self.center_y = 0
+
+    def update(self, dt, x, y, lookleft, keys):
+        if lookleft is True:
+            self.center_x = x - 45
+        else:
+            self.center_x = x + 45
+        self.center_y = y - 10
+        if arcade.key.SPACE in keys:
+            arcade.draw_rect_filled(arcade.rect.XYWH(self.center_x - 40, self.center_y, 80 , 80), arcade.color.WHITE)
+
+
 class Player(arcade.Sprite):
     def __init__(self, x, y, health, max_health):
         super().__init__(scale=0.65)
@@ -68,6 +85,7 @@ class Player(arcade.Sprite):
         self.max_health = max_health
         self.speed = 200
         self.look_left = False
+        self.sword = True
 
         self.idle_right = arcade.load_texture(
             ":resources:images/animated_characters/male_person/malePerson_idle.png"
@@ -141,6 +159,9 @@ class GameWindow(arcade.Window):
         self.walls = arcade.SpriteList(use_spatial_hash=True)
         self.floors = arcade.SpriteList()
         self.players = arcade.SpriteList()
+        self.weapons = arcade.SpriteList()
+        self.sword = Sword()
+        self.weapons.append(self.sword)
 
         wall_tex = make_wall_texture(TILE)
         floor_tex = make_floor_texture(TILE)
@@ -177,12 +198,14 @@ class GameWindow(arcade.Window):
 
     def on_update(self, delta_time):
         self.player.move(delta_time, self.keys)
+        self.weapons.update(delta_time, self.player.center_x, self.player.center_y, self.player.look_left, self.keys)
         self.physics.update()
 
     def on_draw(self):
         self.clear()
         self.floors.draw()
         self.walls.draw()
+        self.weapons.draw()
         self.players.draw()
 
 
