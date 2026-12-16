@@ -12,7 +12,7 @@ ROOM = [
     "#..............#",
     "#....######....#",
     "#..............#",
-    "#..............#",
+    "#.........#....#",
     "#..............#",
     "#..............#",
     "#..............#",
@@ -78,7 +78,7 @@ class Sword(arcade.Sprite):
 
 class Player(arcade.Sprite):
     def __init__(self, x, y, health, max_health):
-        super().__init__(scale=0.65)
+        super().__init__(scale=2.4)
         self.center_x = x
         self.center_y = y
         self.health = health
@@ -88,12 +88,12 @@ class Player(arcade.Sprite):
         self.sword = True
 
         self.idle_right = arcade.load_texture(
-            ":resources:images/animated_characters/male_person/malePerson_idle.png"
+            "frames/row_1_frame_1.png"
         )
         self.walk_right = []
-        for i in range(8):
+        for i in range(1, 9):
             tex = arcade.load_texture(
-                f":resources:images/animated_characters/male_person/malePerson_walk{i}.png"
+                f"frames/row_2_frame_{i}.png"
             )
             self.walk_right.append(tex)
 
