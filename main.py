@@ -60,11 +60,12 @@ def make_floor_texture(size):
 
 
 class Player(arcade.Sprite):
-    def __init__(self, x, y):
+    def __init__(self, x, y, health, max_health):
         super().__init__(scale=0.65)
         self.center_x = x
         self.center_y = y
-        self.health = 100
+        self.health = health
+        self.max_health = max_health
         self.speed = 200
         self.look_left = False
 
@@ -164,7 +165,7 @@ class GameWindow(arcade.Window):
                     floor.center_y = cy
                     self.floors.append(floor)
 
-        self.player = Player(WIDTH // 2, HEIGHT // 2)
+        self.player = Player(WIDTH // 2, HEIGHT // 2, 100, 100)
         self.players.append(self.player)
         self.physics = arcade.PhysicsEngineSimple(self.player, self.walls)
 
