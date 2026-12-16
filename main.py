@@ -64,6 +64,7 @@ class Player(arcade.Sprite):
         super().__init__(scale=0.65)
         self.center_x = x
         self.center_y = y
+        self.health = 100
         self.speed = 200
         self.look_left = False
 
