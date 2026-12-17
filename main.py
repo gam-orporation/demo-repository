@@ -4,7 +4,7 @@ from PIL import Image, ImageDraw
 WIDTH = 800
 HEIGHT = 500
 TILE = 50
-TITLE = "Стартовая комната"
+TITLE = "Ledgens of elevator"
 
 ROOM = [
     "################",
