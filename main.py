@@ -80,6 +80,9 @@ class Sword(arcade.Sprite):
 class Player(arcade.Sprite):
     def __init__(self, x, y, health, max_health, mana, max_mana):
         super().__init__(scale=2.4)
+        self.dash_coldown = 0
+        self.is_dash_progress = False
+        self.dash_progress = 0
         self.strenght = 0
         self.agility = 0
         self.intilegy = 0
@@ -108,34 +111,79 @@ class Player(arcade.Sprite):
         for tex in self.walk_right:
             self.walk_left.append(tex.flip_horizontally())
 
+        self.dash_right = []
+        for i in range(1, 7):
+            tex = arcade.load_texture(
+                f"frames/row_9_frame_{i}.png"
+            )
+            self.dash_right.append(tex)
+
+        self.dash_left = []
+        for tex in self.dash_right:
+            self.dash_left.append(tex.flip_horizontally())
+
         self.texture = self.idle_right
         self.frame_num = 0
+        self.dash_frame_num = 0
         self.timer = 0.0
 
     def move(self, dt, keys):
         dx = 0
         dy = 0
-
-        if arcade.key.LEFT in keys or arcade.key.A in keys:
-            dx -= 1
-        if arcade.key.RIGHT in keys or arcade.key.D in keys:
-            dx += 1
-        if arcade.key.UP in keys or arcade.key.W in keys:
-            dy += 1
-        if arcade.key.DOWN in keys or arcade.key.S in keys:
-            dy -= 1
+        
+        self.dash_coldown += dt
+        if arcade.key.LSHIFT in keys and self.dash_coldown // 2 > 0:
+            self.dash_coldown = 0
+            self.is_dash_progress = True
+        
+        else:
+            if arcade.key.A in keys and not self.is_dash_progress:
+                dx -= 1
+            if arcade.key.D in keys and not self.is_dash_progress:
+                dx += 1
+            if arcade.key.W in keys and not self.is_dash_progress:
+                dy += 1
+            if arcade.key.S in keys and not self.is_dash_progress:
+                dy -= 1
 
         if dx != 0 and dy != 0:
             dx *= 0.7
             dy *= 0.7
 
-        self.change_x = dx * self.speed * dt
-        self.change_y = dy * self.speed * dt
-
         if dx < 0:
             self.look_left = True
         elif dx > 0:
             self.look_left = False
+
+        if self.is_dash_progress and self.dash_progress // 0.3 <= 0:
+            if arcade.key.W in keys and arcade.key.D in keys:
+                self.change_y = 2.1 * self.speed * dt
+                self.change_x = 2.1 * self.speed * dt
+            elif arcade.key.W in keys and arcade.key.A in keys:
+                self.change_y = 2.1 * self.speed * dt
+                self.change_x = -2.1 * self.speed * dt
+            elif arcade.key.W in keys:
+                self.change_y = 3 * self.speed * dt
+
+            elif arcade.key.S in keys and arcade.key.D in keys:
+                self.change_y = -2.1 * self.speed * dt
+                self.change_x = 2.1 * self.speed * dt
+            elif arcade.key.S in keys and arcade.key.A in keys:
+                self.change_x = -2.1 * self.speed * dt
+                self.change_y = -2.1 * self.speed * dt
+            elif arcade.key.S in keys:
+                self.change_y = -3 * self.speed * dt
+            else:
+                if self.look_left:
+                    self.change_x = -3 * self.speed * dt
+                else:
+                    self.change_x = 3 * self.speed * dt
+            self.dash_progress += dt
+        else:
+            self.dash_progress = 0
+            self.is_dash_progress = False
+            self.change_x = dx * self.speed * dt
+            self.change_y = dy * self.speed * dt
 
         is_moving = (dx != 0) or (dy != 0)
         if is_moving:
@@ -148,6 +196,16 @@ class Player(arcade.Sprite):
                 self.texture = self.walk_left[self.frame_num]
             else:
                 self.texture = self.walk_right[self.frame_num]
+        elif self.is_dash_progress:
+            self.timer += dt
+            if self.timer >= 0.1:
+                self.timer = 0.0
+                self.dash_frame_num = (self.dash_frame_num + 1) % len(self.dash_right)
+
+            if self.look_left:
+                self.texture = self.dash_left[self.dash_frame_num]
+            else:
+                self.texture = self.dash_right[self.dash_frame_num]
         else:
             self.frame_num = 0
             self.timer = 0.0
