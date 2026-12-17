@@ -1,7 +1,6 @@
-from rooms import rrandomroom
 import arcade
-import random
 from PIL import Image, ImageDraw
+from pyglet.graphics import Batch
 
 WIDTH = 800
 HEIGHT = 500
@@ -9,16 +8,16 @@ TILE = 50
 TITLE = "Стартовая комната"
 
 ROOM = [
-    "#######..#######",
+    "################",
     "#..............#",
     "#..............#",
     "#....######....#",
-    "................",
-    "................",
+    "#..............#",
+    "#.........#....#",
     "#..............#",
     "#..............#",
     "#..............#",
-    "#######..#######",
+    "################",
 ]
 
 
@@ -63,65 +62,44 @@ def make_floor_texture(size):
 
 class Sword(arcade.Sprite):
     def __init__(self):
-        super().__init__(scale=0.5)
-        self.texture_default = arcade.load_texture("данжион асеты/3/Separated Files/fc1456.png")
+        super().__init__(scale=1)
+        self.texture = arcade.load_texture(":resources:images/space_shooter/laserBlue01.png")
         self.center_x = 0
         self.center_y = 0
-        self.animation_step = 0
-        self.lookleft1 = None
 
     def update(self, dt, x, y, lookleft, keys):
-        if (not arcade.key.W in keys and not arcade.key.UP in keys) and (not arcade.key.S in keys and not arcade.key.DOWN in keys):
-            if lookleft is True:
-                self.center_x = x - 35
-                self.texture = self.texture_default.flip_horizontally()
-            else:
-                self.center_x = x + 35
-                self.texture = self.texture_default
-            self.angle = 0
-            self.center_y = y - 10
+        if lookleft is True:
+            self.center_x = x - 45
         else:
-            if arcade.key.W in keys or arcade.key.UP in keys:
-                self.center_x = x
-                self.center_y = y + 35
-                if lookleft:
-                    self.texture = self.texture_default
-                    self.angle = (270 + 45)
-                else:
-                    self.texture = self.texture_default.flip_horizontally()
-                    self.angle = -(270 + 45)
-            else:
-                if arcade.key.S in keys or arcade.key.DOWN in keys:
-                    self.center_x = x
-                    self.center_y = y - 50
-                    if lookleft:
-                        self.texture = self.texture_default
-                        self.angle = (270 + 45) - 180
-                    else:
-                        self.texture = self.texture_default.flip_horizontally()
-                        self.angle = -(270 + 45) - 180
+            self.center_x = x + 45
+        self.center_y = y - 10
         if arcade.key.SPACE in keys:
-            ...                         #Напишите тут анимку
+            arcade.draw_rect_filled(arcade.rect.XYWH(self.center_x - 40, self.center_y, 80 , 80), arcade.color.WHITE)
 
 
 class Player(arcade.Sprite):
-    def __init__(self, x, y, health, max_health):
-        super().__init__(scale=0.5)
+    def __init__(self, x, y, health, max_health, mana, max_mana):
+        super().__init__(scale=2.4)
+        self.strenght = 0
+        self.agility = 0
+        self.intilegy = 0
         self.center_x = x
         self.center_y = y
+        self.mana = mana
+        self.max_mana = max_mana + self.intilegy * 2
         self.health = health
-        self.max_health = max_health
-        self.speed = 200
+        self.max_health = max_health + self.strenght * 2
+        self.speed = 200 + self.agility * 1
         self.look_left = False
         self.sword = True
 
         self.idle_right = arcade.load_texture(
-            ":resources:images/animated_characters/male_person/malePerson_idle.png"
+            "frames/row_1_frame_1.png"
         )
         self.walk_right = []
-        for i in range(8):
+        for i in range(1, 9):
             tex = arcade.load_texture(
-                f":resources:images/animated_characters/male_person/malePerson_walk{i}.png"
+                f"frames/row_2_frame_{i}.png"
             )
             self.walk_right.append(tex)
 
@@ -184,29 +162,25 @@ class GameWindow(arcade.Window):
         super().__init__(WIDTH, HEIGHT, TITLE)
         arcade.set_background_color((24, 22, 26))
         self.keys = set()
+        self.batch = Batch()
         self.walls = arcade.SpriteList(use_spatial_hash=True)
         self.floors = arcade.SpriteList()
         self.players = arcade.SpriteList()
+        self.hp_line = arcade.SpriteList()
+        self.mana_line = arcade.SpriteList()
         self.weapons = arcade.SpriteList()
-        self.hitboxes = arcade.SpriteList()
         self.sword = Sword()
         self.weapons.append(self.sword)
-        self.rooms_count = random.randint(4, 10)
-        self.unique_room = random.randint(1, 2)
-        self.current_room = ROOM
-        self.player = Player(WIDTH // 2, HEIGHT // 2, 100, 100)
-        self.players.append(self.player)
-    
-    def setup(self):
+
         wall_tex = make_wall_texture(TILE)
         floor_tex = make_floor_texture(TILE)
 
-        rows = len(self.current_room)
-        cols = len(self.current_room[0])
+        rows = len(ROOM)
+        cols = len(ROOM[0])
 
         for r in range(rows):
             for c in range(cols):
-                cell = self.current_room[rows - 1 - r][c]
+                cell = ROOM[rows - 1 - r][c]
                 cx = c * TILE + TILE // 2
                 cy = r * TILE + TILE // 2
 
@@ -220,7 +194,82 @@ class GameWindow(arcade.Window):
                     floor.center_x = cx
                     floor.center_y = cy
                     self.floors.append(floor)
+
+        self.player = Player(WIDTH // 2, HEIGHT // 2, 100, 100, 100, 100)
+        self.players.append(self.player)
         self.physics = arcade.PhysicsEngineSimple(self.player, self.walls)
+
+        img = Image.new("RGBA", (150, 17), (230, 0, 0, 255))
+        draw1 = ImageDraw.Draw(img)
+        draw1.rectangle((0, 0, 149, 16), fill=(0, 0, 0))
+        draw1.rectangle((3, 3, 145 * (self.player.mana / self.player.max_mana), 13.5), fill="red")
+        hp_l = arcade.Sprite(arcade.Texture(img))
+        hp_l.center_x = 90
+        hp_l.center_y = 480
+        self.hp_line.append(hp_l)
+        
+        self.fonts_hp = arcade.Text(
+            "",
+            30,
+            474,
+            arcade.color.WHITE,
+            10, bold=True,
+            align="left",
+            font_name=("Kenney Pixel", "DejaVu Serif"),
+            width=1,
+            batch=self.batch,
+        )
+
+        img = Image.new("RGBA", (150, 17), (230, 0, 0, 255))
+        draw2 = ImageDraw.Draw(img)
+        draw2.rectangle((0, 0, 149, 16), fill=(0, 0, 0))
+        draw2.rectangle((3, 3, 145 * (self.player.mana / self.player.max_mana), 13.5), fill=(50, 50, 210))
+        mana_l = arcade.Sprite(arcade.Texture(img))
+        mana_l.center_x = 90
+        mana_l.center_y = 455
+        self.mana_line.append(mana_l)
+
+        self.fonts_mana = arcade.Text(
+            "",
+            30,
+            449,
+            arcade.color.WHITE,
+            10, bold=True,
+            align="left",
+            font_name=("Kenney Pixel", "DejaVu Serif"),
+            width=1,
+            batch=self.batch,
+        )
+
+        self.atributes = arcade.SpriteList()
+        textures_of_atribut = ["images/Strength_attribute_symbol.webp", "images/Agility_attribute_symbol.webp", "images/Intelligence_attribute_symbol.webp"]
+        for i in range(len(textures_of_atribut)):
+            a = arcade.Sprite(textures_of_atribut[i], scale=0.4)
+            a.center_x = 190
+            a.center_y = 490 - i * 20
+            self.atributes.append(a)
+
+        self.fonts_atr_s = arcade.Text(
+        "1",
+        203,
+        483,
+        arcade.color.WHITE, 10, bold=True,
+        font_name=("Kenney Pixel", "DejaVu Serif"),
+        width=1, batch=self.batch)
+        self.fonts_atr_a = arcade.Text(
+        "1",
+        203,
+        463,
+        arcade.color.WHITE, 10, bold=True,
+        font_name=("Kenney Pixel", "DejaVu Serif"),
+        width=1, batch=self.batch)
+        self.fonts_atr_i = arcade.Text(
+        "1",
+        203,
+        443,
+        arcade.color.WHITE, 10, bold=True,
+        font_name=("Kenney Pixel", "DejaVu Serif"),
+        width=1, batch=self.batch)
 
     def on_key_press(self, key, modifiers):
         self.keys.add(key)
@@ -230,13 +279,36 @@ class GameWindow(arcade.Window):
 
     def on_update(self, delta_time):
         self.player.move(delta_time, self.keys)
+        self.fonts_hp.text = str(self.player.health)
+        self.fonts_mana.text = str(self.player.mana)
+
+        if self.player.health >= 0:
+            img = Image.new("RGBA", (150, 17), (230, 0, 0, 255))
+            draw1 = ImageDraw.Draw(img)
+            draw1.rectangle((0, 0, 149, 16), fill=(0, 0, 0))
+            draw1.rectangle((3, 3, 3 + 145 * (self.player.health / self.player.max_health), 13), fill=(255, 0, 0))
+            hp_l = arcade.Sprite(arcade.Texture(img))
+            hp_l.center_x = 90
+            hp_l.center_y = 480
+        self.hp_line.clear()
+        self.hp_line.append(hp_l)
+
+        if self.player.mana >= 0:
+            img = Image.new("RGBA", (150, 17), (230, 0, 0, 255))
+            draw2 = ImageDraw.Draw(img)
+            draw2.rectangle((0, 0, 149, 16), fill=(0, 0, 0))
+            draw2.rectangle((3, 3, 3 + 145 * (self.player.mana / self.player.max_mana), 13), fill=(50, 50, 210))
+            mana_l = arcade.Sprite(arcade.Texture(img))
+            mana_l.center_x = 90
+            mana_l.center_y = 455
+        self.mana_line.clear()
+        self.mana_line.append(mana_l)
+
+        self.fonts_atr_s.text = self.player.strenght
+        self.fonts_atr_a.text = self.player.agility
+        self.fonts_atr_i.text = self.player.intilegy
+
         self.weapons.update(delta_time, self.player.center_x, self.player.center_y, self.player.look_left, self.keys)
-        if (0 > self.player.center_x or self.player.center_x > WIDTH) or (0 > self.player.center_y or self.player.center_y > HEIGHT):
-            self.current_room = rrandomroom(random.choice([1, 1, 1, 1, 1, 1, 1, 1, 1, 2]) if self.unique_room == 1 else 1)
-            self.walls = arcade.SpriteList(use_spatial_hash=True)
-            self.floors = arcade.SpriteList()
-            self.player.center_x, self.player.center_y = WIDTH // 2, HEIGHT // 2
-            self.setup()
         self.physics.update()
 
     def on_draw(self):
@@ -245,10 +317,14 @@ class GameWindow(arcade.Window):
         self.walls.draw()
         self.weapons.draw()
         self.players.draw()
+        self.hp_line.draw()
+        self.mana_line.draw()
+        self.atributes.draw()
+        self.batch.draw()
 
 
 def main():
-    GameWindow().setup()
+    GameWindow()
     arcade.run()
 
 
