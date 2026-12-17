@@ -83,12 +83,14 @@ class Player(arcade.Sprite):
         self.dash_coldown = 0
         self.is_dash_progress = False
         self.dash_progress = 0
+        self.slots_have = [None, None, None, None, None, None]
         self.strenght = 0
         self.agility = 0
         self.intilegy = 0
         self.center_x = x
         self.center_y = y
         self.mana = mana
+        self.mana_regen = 1 + self.intilegy * 0.2
         self.max_mana = max_mana + self.intilegy * 2
         self.health = health
         self.max_health = max_health + self.strenght * 2
@@ -226,6 +228,7 @@ class GameWindow(arcade.Window):
         self.players = arcade.SpriteList()
         self.hp_line = arcade.SpriteList()
         self.mana_line = arcade.SpriteList()
+        self.slots = arcade.SpriteList()
         self.weapons = arcade.SpriteList()
         self.sword = Sword()
         self.weapons.append(self.sword)
@@ -329,6 +332,30 @@ class GameWindow(arcade.Window):
         font_name=("Kenney Pixel", "DejaVu Serif"),
         width=1, batch=self.batch)
 
+        for i in range(6):
+            img = Image.new("RGBA", (50, 50), (230, 0, 0, 255))
+            draw_slot = ImageDraw.Draw(img)
+            draw_slot.rectangle((0, 0, 50, 50), fill=(30, 30, 30, 200))
+            draw_slot.rectangle((4, 4, 42, 42), fill=(50, 50, 50, 200))
+            slot = arcade.Sprite(arcade.Texture(img))
+            slot.center_x = 250 + i * 50
+            slot.center_y = 30
+            self.slots.append(slot)
+
+        for i in range(5):
+            img = Image.new("RGBA", (50, 50), (230, 0, 0, 255))
+            draw_slot_a = ImageDraw.Draw(img)
+            draw_slot_a.rectangle((0, 0, 50, 50), fill=(30, 30, 30, 200))
+            draw_slot_a.rectangle((4, 4, 42, 42), fill=(50, 50, 50, 200))
+            slot = arcade.Sprite(arcade.Texture(img))
+            slot.center_x = 30
+            if i == 0:
+                slot.center_y = 185
+            else:
+                slot.center_y = 200 + i * 50
+            self.slots.append(slot)
+
+
     def on_key_press(self, key, modifiers):
         self.keys.add(key)
 
@@ -378,6 +405,7 @@ class GameWindow(arcade.Window):
         self.hp_line.draw()
         self.mana_line.draw()
         self.atributes.draw()
+        self.slots.draw()
         self.batch.draw()
 
 
