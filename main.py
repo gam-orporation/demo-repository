@@ -62,15 +62,19 @@ def make_floor_texture(size):
 
 
 class Sword(arcade.Sprite):
-    def __init__(self):
+    def __init__(self, damage, cooldown):
         super().__init__(scale=0.5)
+        self.timer = 0
+        self.damage = damage
         self.texture_default = arcade.load_texture("данжион асеты/3/Separated Files/fc1456.png")
         self.center_x = 0
         self.center_y = 0
+        self.cooldown = cooldown
         self.animation_step = 0
         self.lookleft1 = None
 
-    def update(self, dt, x, y, lookleft, keys):
+    def update(self, dt, x, y, lookleft, keys, mob_list):
+        self.timer += dt
         if (not arcade.key.W in keys and not arcade.key.UP in keys) and (not arcade.key.S in keys and not arcade.key.DOWN in keys):
             if lookleft is True:
                 self.center_x = x - 35
@@ -101,17 +105,24 @@ class Sword(arcade.Sprite):
                         self.texture = self.texture_default.flip_horizontally()
                         self.angle = -(270 + 45) - 180
         if arcade.key.SPACE in keys:
-            ...                         #Напишите тут анимку
+            print(self.timer)
+            if self.timer // self.cooldown > 0:
+                self.timer = 0
+                damage_list = arcade.check_for_collision_with_list(self, mob_list)
+                for total in damage_list:
+                    total.health -= self.damage
 
 
 class Zombie_default(arcade.Sprite):
-    def __init__(self, health):
+    def __init__(self, health, walls):
         super().__init__(scale=0.5)
+        self.health = health
         self.center_x = random.randint(TILE, WIDTH - TILE)
         self.center_y = random.randint(TILE, HEIGHT - TILE)
         self.idle_right = arcade.load_texture(
             ":resources:images/animated_characters/male_person/malePerson_idle.png"
         )
+        self.physics = arcade.PhysicsEngineSimple(self, walls)
         self.speed = 100
         self.look_left = False
         self.texture = self.idle_right
@@ -133,6 +144,7 @@ class Zombie_default(arcade.Sprite):
     def update(self, dt, player_x, player_y):
         dx = 0
         dy = 0
+        self.physics.update()
 
         if not player_x == self.center_x:
             if player_x > self.center_x:
@@ -264,7 +276,7 @@ class GameWindow(arcade.Window):
         self.zombies_counter = 0
         self.weapons = arcade.SpriteList()
         self.hitboxes = arcade.SpriteList()
-        self.sword = Sword()
+        self.sword = Sword(99999, 5)
         self.weapons.append(self.sword)
         self.rooms_count = random.randint(4, 10)
         self.rooms_counter = 1
@@ -280,9 +292,6 @@ class GameWindow(arcade.Window):
         rows = len(self.current_room)
         cols = len(self.current_room[0])
 
-        if self.zombies_counter != 0:
-            for zombie in range(self.zombies_counter):
-                self.zombies.append(Zombie_default(100))
 
         for r in range(rows):
             for c in range(cols):
@@ -300,6 +309,10 @@ class GameWindow(arcade.Window):
                     floor.center_x = cx
                     floor.center_y = cy
                     self.floors.append(floor)
+        
+        if self.zombies_counter != 0:
+            for zombie in range(self.zombies_counter):
+                self.zombies.append(Zombie_default(100, self.walls))
         self.physics = arcade.PhysicsEngineSimple(self.player, self.walls)
 
     def on_key_press(self, key, modifiers):
@@ -309,8 +322,11 @@ class GameWindow(arcade.Window):
         self.keys.discard(key)
 
     def on_update(self, delta_time):
+        for zombie in self.zombies:
+            if zombie.health <= 0:
+                self.zombies.remove(zombie)
         self.player.move(delta_time, self.keys)
-        self.weapons.update(delta_time, self.player.center_x, self.player.center_y, self.player.look_left, self.keys)
+        self.weapons.update(delta_time, self.player.center_x, self.player.center_y, self.player.look_left, self.keys, self.zombies)
         self.zombies.update(delta_time, self.player.center_x, self.player.center_y)
         if (0 > self.player.center_x or self.player.center_x > WIDTH) or (0 > self.player.center_y or self.player.center_y > HEIGHT):
             if self.rooms_count - 1 == self.rooms_counter:
