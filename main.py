@@ -72,7 +72,7 @@ class Sword(arcade.Sprite):
         self.center_y = 0
         self.cooldown = cooldown
         self.animation_step = 0
-        self.lookleft1 = None
+        self.lookleft1 = None 
 
     def update(self, dt, x, y, lookleft, keys, mob_list):
         self.timer += dt
