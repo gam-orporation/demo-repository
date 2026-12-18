@@ -67,7 +67,7 @@ class Sword(arcade.Sprite):
         super().__init__(scale=0.5)
         self.timer = 0
         self.damage = damage
-        self.texture_default = arcade.load_texture("данжион асеты/3/Separated Files/fc1456.png")
+        self.texture_default = arcade.load_texture("assets/данжион асеты/3/Separated Files/fc1456.png")
         self.center_x = 0
         self.center_y = 0
         self.cooldown = cooldown
@@ -117,7 +117,9 @@ class Sword(arcade.Sprite):
 class Zombie_default(arcade.Sprite):
     def __init__(self, health, walls):
         super().__init__(scale=0.5)
+        self.damagetimer = 3
         self.health = health
+        self.damage = 5
         self.center_x = random.randint(TILE, WIDTH - TILE)
         self.center_y = random.randint(TILE, HEIGHT - TILE)
         self.idle_right = arcade.load_texture(
@@ -142,9 +144,10 @@ class Zombie_default(arcade.Sprite):
         for tex in self.walk_right:
             self.walk_left.append(tex.flip_horizontally())
     
-    def update(self, dt, player_x, player_y):
+    def update(self, dt, player_x, player_y, player_list):
         dx = 0
         dy = 0
+        self.damagetimer += dt
         self.physics.update()
 
         if not player_x == self.center_x:
@@ -188,6 +191,11 @@ class Zombie_default(arcade.Sprite):
                 self.texture = self.idle_left
             else:
                 self.texture = self.idle_right
+        if self.damagetimer // 3 > 0:
+            self.damagetimer = 0
+            damage_list = arcade.check_for_collision_with_list(self, player_list)
+            for total in damage_list:
+                    total.health -= self.damage
 
 
 class Player(arcade.Sprite):
@@ -212,12 +220,12 @@ class Player(arcade.Sprite):
         self.sword = True
 
         self.idle_right = arcade.load_texture(
-            "frames/row_1_frame_1.png"
+            "assets/frames/row_1_frame_1.png"
         )
         self.walk_right = []
         for i in range(1, 9):
             tex = arcade.load_texture(
-                f"frames/row_2_frame_{i}.png"
+                f"assets/frames/row_2_frame_{i}.png"
             )
             self.walk_right.append(tex)
 
@@ -229,7 +237,7 @@ class Player(arcade.Sprite):
         self.dash_right = []
         for i in range(1, 7):
             tex = arcade.load_texture(
-                f"frames/row_9_frame_{i}.png"
+                f"assets/frames/row_9_frame_{i}.png"
             )
             self.dash_right.append(tex)
 
@@ -398,7 +406,7 @@ class GameWindow(arcade.Window):
         )
 
         self.atributes = arcade.SpriteList()
-        textures_of_atribut = ["images/Strength_attribute_symbol.webp", "images/Agility_attribute_symbol.webp", "images/Intelligence_attribute_symbol.webp"]
+        textures_of_atribut = ["assets/images/Strength_attribute_symbol.webp", "assets/images/Agility_attribute_symbol.webp", "assets/images/Intelligence_attribute_symbol.webp"]
         for i in range(len(textures_of_atribut)):
             a = arcade.Sprite(textures_of_atribut[i], scale=0.4)
             a.center_x = 190
@@ -520,7 +528,7 @@ class GameWindow(arcade.Window):
         self.fonts_atr_a.text = self.player.agility
         self.fonts_atr_i.text = self.player.intilegy
         self.weapons.update(delta_time, self.player.center_x, self.player.center_y, self.player.look_left, self.keys, self.zombies)
-        self.zombies.update(delta_time, self.player.center_x, self.player.center_y)
+        self.zombies.update(delta_time, self.player.center_x, self.player.center_y, self.players)
 
         if (0 > self.player.center_x or self.player.center_x > WIDTH) or (0 > self.player.center_y or self.player.center_y > HEIGHT):
             if self.rooms_count - 1 == self.rooms_counter:
