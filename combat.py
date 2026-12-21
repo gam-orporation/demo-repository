@@ -4,7 +4,7 @@ from config import COLS, DUNGEON_ASSETS, ROWS, TILE
 from tiles import trim_transparent
 
 
-def has_line_of_sight(room, x0: float, y0: float, x1: float, y1: float) -> bool:
+def has_line_of_sight(room, x0, y0, x1, y1):
     c0, r0 = int(x0 // TILE), ROWS - 1 - int(y0 // TILE)
     c1, r1 = int(x1 // TILE), ROWS - 1 - int(y1 // TILE)
 
@@ -32,7 +32,7 @@ def has_line_of_sight(room, x0: float, y0: float, x1: float, y1: float) -> bool:
 
 
 class Sword(arcade.Sprite):
-    def __init__(self, damage: int, cooldown: float):
+    def __init__(self, damage, cooldown):
         super().__init__(scale=0.52)
         self.timer = 0.0
         self.damage = damage

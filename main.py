@@ -2,7 +2,6 @@ import random
 import arcade
 from PIL import Image, ImageDraw
 from pyglet.graphics import Batch
-from camera import DeadzoneCamera
 from combat import Sword
 from config import ASSETS_DIR, COLS, DUNGEON_ASSETS, FULLSCREEN, HEIGHT, ROWS, TILE, TITLE, WIDTH
 from entities import Chest, Enemy, Player, Torch, find_safe_tile
@@ -23,9 +22,6 @@ class GameWindow(arcade.Window):
         self.floor_num = 1
         self.room_warning_timer = 0.0
 
-        self.world_camera = DeadzoneCamera(WIDTH, HEIGHT)
-        self.gui_camera = arcade.Camera2D()
-
         self.floor_variants, self.wall_variants = load_dungeon_tiles(TILE)
 
         skull_path = DUNGEON_ASSETS / "2" / "Character_animation" / "monsters_idle" / "skull" / "v1" / "skull_v1_1.png"
@@ -33,8 +29,6 @@ class GameWindow(arcade.Window):
         self.gameover_sprites = arcade.SpriteList()
         if self.skull_tex is not None:
             skull_spr = arcade.Sprite(self.skull_tex, scale=6.0)
-            skull_spr.center_x = WIDTH // 2
-            skull_spr.center_y = HEIGHT // 2 + 45
             self.gameover_sprites.append(skull_spr)
 
         self.walls = arcade.SpriteList(use_spatial_hash=True)
@@ -62,7 +56,21 @@ class GameWindow(arcade.Window):
         self.players.append(self.player)
 
         self._init_hud()
+        self._center_gameover(self.width, self.height)
         self.physics = arcade.PhysicsEngineSimple(self.player, self.walls)
+
+    def _center_gameover(self, width, height):
+        cx = (width or WIDTH) / 2
+        cy = (height or HEIGHT) / 2
+        if self.gameover_sprites:
+            self.gameover_sprites[0].center_x = cx
+            self.gameover_sprites[0].center_y = cy + 55
+        self.fonts_gameover.x = cx - 210
+        self.fonts_gameover.y = cy - 65
+
+    def on_resize(self, width, height):
+        super().on_resize(width, height)
+        self._center_gameover(width, height)
 
     def _init_hud(self):
         self.hp_line.append(arcade.Sprite(make_bar_texture(1.0, (255, 0, 0))))
@@ -76,7 +84,7 @@ class GameWindow(arcade.Window):
         self.fonts_room = arcade.Text("", WIDTH - 330, HEIGHT - 28, arcade.color.WHITE, 11, bold=True, batch=self.batch)
         self.fonts_status = arcade.Text("", WIDTH // 2 - 150, HEIGHT - 82, arcade.color.GOLD, 12, bold=True, batch=self.batch)
         self.fonts_gameover = arcade.Text(
-            "", WIDTH // 2 - 210, HEIGHT // 2 - 65, arcade.color.WHITE, 20, bold=True, batch=self.gameover_batch
+            "", (self.width or WIDTH) / 2 - 210, (self.height or HEIGHT) / 2 - 65, arcade.color.WHITE, 20, bold=True, batch=self.gameover_batch
         )
 
         for i, fname in enumerate([
@@ -150,7 +158,6 @@ class GameWindow(arcade.Window):
             self.enemies.append(Enemy(self.walls, self.current_room, kind="skull", floor_scale=self.floor_num))
 
         self.physics = arcade.PhysicsEngineSimple(self.player, self.walls)
-        self.world_camera.snap_to(self.player.center_x, self.player.center_y)
 
     def on_key_press(self, key, modifiers):
         self.keys.add(key)
@@ -159,6 +166,7 @@ class GameWindow(arcade.Window):
             return
         if key == arcade.key.F11:
             self.set_fullscreen(not self.fullscreen)
+            self._center_gameover(self.width, self.height)
             return
         if key == arcade.key.R and self.game_over:
             self.reset_game()
@@ -176,10 +184,9 @@ class GameWindow(arcade.Window):
     def on_mouse_press(self, x, y, button, modifiers):
         if button == arcade.MOUSE_BUTTON_LEFT and not self.game_over:
             self.mouse_attack = True
-            wx, _ = self.world_camera.screen_to_world(x, y)
-            if wx < self.player.center_x - 10:
+            if x < self.player.center_x - 10:
                 self.player.look_left = True
-            elif wx > self.player.center_x + 10:
+            elif x > self.player.center_x + 10:
                 self.player.look_left = False
 
     def on_mouse_release(self, x, y, button, modifiers):
@@ -223,7 +230,6 @@ class GameWindow(arcade.Window):
 
         self.player.move(delta_time, self.keys)
         self.physics.update()
-        self.world_camera.update(delta_time, self.player.center_x, self.player.center_y)
 
         self.sword.update_sword(
             delta_time,
@@ -296,7 +302,6 @@ class GameWindow(arcade.Window):
     def on_draw(self):
         self.clear()
 
-        self.world_camera.use()
         self.floors.draw()
         self.walls.draw()
         self.torches.draw()
@@ -306,7 +311,6 @@ class GameWindow(arcade.Window):
         self.weapons.draw()
         self.sword.draw_slash()
 
-        self.gui_camera.use()
         self.hp_line.draw()
         self.mana_line.draw()
         self.attributes.draw()
@@ -314,7 +318,7 @@ class GameWindow(arcade.Window):
         self.batch.draw()
 
         if self.game_over:
-            arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (10, 8, 12, 210))
+            arcade.draw_lrbt_rectangle_filled(0, self.width or WIDTH, 0, self.height or HEIGHT, (10, 8, 12, 210))
             self.gameover_sprites.draw()
             self.gameover_batch.draw()
 

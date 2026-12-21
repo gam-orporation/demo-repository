@@ -1,22 +1,21 @@
-from pathlib import Path
 import arcade
 from PIL import Image, ImageDraw, ImageEnhance
 from config import COLS, PACK1_PNG, ROWS, TILE
 
 
-def load_tex(path: Path) -> arcade.Texture:
+def load_tex(path):
     if not path.exists():
         raise FileNotFoundError(str(path))
     return arcade.load_texture(str(path))
 
 
-def trim_transparent(img: Image.Image) -> Image.Image:
+def trim_transparent(img):
     rgba = img.convert("RGBA")
     bbox = rgba.getbbox()
     return rgba.crop(bbox) if bbox else rgba
 
 
-def enhance_rgba(img: Image.Image, sat: float, bright: float) -> Image.Image:
+def enhance_rgba(img, sat, bright):
     rgba = img.convert("RGBA")
     rgb = ImageEnhance.Color(rgba.convert("RGB")).enhance(sat)
     rgb = ImageEnhance.Brightness(rgb).enhance(bright)
@@ -25,7 +24,7 @@ def enhance_rgba(img: Image.Image, sat: float, bright: float) -> Image.Image:
     return out
 
 
-def _safe_crop(sheet: Image.Image, box):
+def _safe_crop(sheet, box):
     w, h = sheet.size
     x0, y0, x1, y1 = box
     x0 = max(0, min(w - 1, x0))
@@ -38,7 +37,7 @@ def _safe_crop(sheet: Image.Image, box):
     return crop
 
 
-def load_dungeon_tiles(size: int = TILE):
+def load_dungeon_tiles(size=TILE):
     sheet_path = PACK1_PNG / "walls_floor.png"
     cracks_floor_path = PACK1_PNG / "decorative_cracks_floor.png"
     cracks_walls_path = PACK1_PNG / "decorative_cracks_walls.png"
@@ -54,7 +53,11 @@ def load_dungeon_tiles(size: int = TILE):
             (114, 158, 146, 190),
             (148, 158, 178, 188),
         ]
-        raw_floors = [c for b in floor_boxes if (c := _safe_crop(sheet, b)) is not None]
+        raw_floors = []
+        for b in floor_boxes:
+            c = _safe_crop(sheet, b)
+            if c is not None:
+                raw_floors.append(c)
 
         crack_patches = []
         if cracks_floor_path.exists():
@@ -79,7 +82,11 @@ def load_dungeon_tiles(size: int = TILE):
             (12, 232, 44, 264),
             (8, 36, 44, 72),
         ]
-        raw_walls = [c for b in wall_boxes if (c := _safe_crop(sheet, b)) is not None]
+        raw_walls = []
+        for b in wall_boxes:
+            c = _safe_crop(sheet, b)
+            if c is not None:
+                raw_walls.append(c)
 
         wall_crack_patches = []
         if cracks_walls_path.exists():
@@ -110,13 +117,13 @@ def load_dungeon_tiles(size: int = TILE):
     return floors, walls
 
 
-def tile_hash(r: int, c: int, seed: int = 1337) -> int:
+def tile_hash(r, c, seed=1337):
     n = r * 374761393 + c * 668265263 + seed * 1442695041
     n = (n ^ (n >> 13)) * 1274126177
     return (n ^ (n >> 16)) & 0xFFFFFFFF
 
 
-def is_clear_area(room, r: int, c: int, radius: int = 1) -> bool:
+def is_clear_area(room, r, c, radius=1):
     for dr in range(-radius, radius + 1):
         for dc in range(-radius, radius + 1):
             nr, nc = r + dr, c + dc
@@ -125,11 +132,11 @@ def is_clear_area(room, r: int, c: int, radius: int = 1) -> bool:
     return True
 
 
-def tile_to_world(r: int, c: int):
+def tile_to_world(r, c):
     return c * TILE + TILE // 2, (ROWS - 1 - r) * TILE + TILE // 2
 
 
-def make_bar_texture(ratio: float, fill_color) -> arcade.Texture:
+def make_bar_texture(ratio, fill_color):
     ratio = max(0.0, min(1.0, ratio))
     img = Image.new("RGBA", (150, 17), (0, 0, 0, 255))
     draw = ImageDraw.Draw(img)
