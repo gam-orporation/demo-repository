@@ -6,6 +6,7 @@ from combat import Sword
 from config import ASSETS_DIR, COLS, DUNGEON_ASSETS, FULLSCREEN, HEIGHT, ROWS, TILE, TITLE, WIDTH
 from entities import Chest, Enemy, Player, Torch, find_safe_tile
 from rooms import rrandomroom
+from spells import SPELLS_INFO, SpellProjectile, load_spell_frames, load_spell_icons
 from tiles import load_dungeon_tiles, load_tex, make_bar_texture, tile_hash, tile_to_world
 
 
@@ -42,6 +43,12 @@ class GameWindow(arcade.Window):
         self.weapons = arcade.SpriteList()
         self.slots = arcade.SpriteList()
         self.attributes = arcade.SpriteList()
+        self.spells = arcade.SpriteList()
+        self.spell_icons_list = arcade.SpriteList()
+        self.spell_icons = load_spell_icons()
+        self.spell_frames = load_spell_frames()
+        self.selected_spell = "fireball"
+        self.spell_cooldown = 0.0
 
         self.sword = Sword(35, 0.35)
         self.weapons.append(self.sword)
@@ -109,6 +116,13 @@ class GameWindow(arcade.Window):
             slot.center_y = 32
             self.slots.append(slot)
 
+        for name, info in SPELLS_INFO.items():
+            idx = info["slot_index"]
+            icon_spr = arcade.Sprite(self.spell_icons[name])
+            icon_spr.center_x = self.slots[idx].center_x
+            icon_spr.center_y = self.slots[idx].center_y
+            self.spell_icons_list.append(icon_spr)
+
     def _spawn_combat_pack(self):
         pool = ["skeleton1", "skeleton2", "zombie", "skull", "vampire"]
         weights = [26, 18, 16, 24, 16]
@@ -159,6 +173,25 @@ class GameWindow(arcade.Window):
 
         self.physics = arcade.PhysicsEngineSimple(self.player, self.walls)
 
+    def cast_spell(self, target_x, target_y):
+        info = SPELLS_INFO[self.selected_spell]
+        if self.spell_cooldown > 0 or self.player.mana < info["mana"]:
+            return
+        self.player.mana -= info["mana"]
+        self.spell_cooldown = info["cooldown"]
+        dx = target_x - self.player.center_x
+        dy = target_y - self.player.center_y
+        self.player.look_left = dx < 0
+        proj = SpellProjectile(
+            self.selected_spell,
+            self.player.center_x,
+            self.player.center_y,
+            dx,
+            dy,
+            self.spell_frames[self.selected_spell],
+        )
+        self.spells.append(proj)
+
     def on_key_press(self, key, modifiers):
         self.keys.add(key)
         if key == arcade.key.ESCAPE:
@@ -171,6 +204,12 @@ class GameWindow(arcade.Window):
         if key == arcade.key.R and self.game_over:
             self.reset_game()
             return
+        if key == arcade.key.KEY_1:
+            self.selected_spell = "fireball"
+        elif key == arcade.key.KEY_2:
+            self.selected_spell = "lightning"
+        elif key == arcade.key.KEY_3:
+            self.selected_spell = "ice_spike"
         if key == arcade.key.E:
             for chest in self.chests:
                 if not chest.opened and arcade.get_distance_between_sprites(self.player, chest) < 90:
@@ -182,12 +221,16 @@ class GameWindow(arcade.Window):
         self.keys.discard(key)
 
     def on_mouse_press(self, x, y, button, modifiers):
-        if button == arcade.MOUSE_BUTTON_LEFT and not self.game_over:
+        if self.game_over:
+            return
+        if button == arcade.MOUSE_BUTTON_LEFT:
             self.mouse_attack = True
             if x < self.player.center_x - 10:
                 self.player.look_left = True
             elif x > self.player.center_x + 10:
                 self.player.look_left = False
+        elif button == arcade.MOUSE_BUTTON_RIGHT:
+            self.cast_spell(x, y)
 
     def on_mouse_release(self, x, y, button, modifiers):
         if button == arcade.MOUSE_BUTTON_LEFT:
@@ -200,6 +243,8 @@ class GameWindow(arcade.Window):
         self.kills = 0
         self.floor_num = 1
         self.room_warning_timer = 0.0
+        self.spells.clear()
+        self.spell_cooldown = 0.0
         self.fonts_gameover.text = ""
         self.rooms_count = random.randint(5, 9)
         self.rooms_counter = 1
@@ -222,6 +267,15 @@ class GameWindow(arcade.Window):
             self.fonts_status.text = "Kill all enemies to leave!"
         else:
             self.fonts_status.text = ""
+
+        if self.spell_cooldown > 0:
+            self.spell_cooldown = max(0.0, self.spell_cooldown - delta_time)
+        else:
+            self.player.mana = min(self.player.max_mana, self.player.mana + 6 * delta_time)
+
+        for spell in list(self.spells):
+            if spell.update_spell(delta_time, self.enemies, self.current_room):
+                spell.remove_from_sprite_lists()
 
         for enemy in list(self.enemies):
             if enemy.health <= 0:
@@ -310,11 +364,13 @@ class GameWindow(arcade.Window):
         self.players.draw()
         self.weapons.draw()
         self.sword.draw_slash()
+        self.spells.draw()
 
         self.hp_line.draw()
         self.mana_line.draw()
         self.attributes.draw()
         self.slots.draw()
+        self.spell_icons_list.draw()
         self.batch.draw()
 
         if self.game_over:
