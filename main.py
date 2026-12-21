@@ -1,216 +1,327 @@
+import random
 import arcade
 from PIL import Image, ImageDraw
-
-WIDTH = 800
-HEIGHT = 500
-TILE = 50
-TITLE = "Стартовая комната"
-
-ROOM = [
-    "################",
-    "#..............#",
-    "#..............#",
-    "#....######....#",
-    "#..............#",
-    "#..............#",
-    "#..............#",
-    "#..............#",
-    "#..............#",
-    "################",
-]
-
-
-def make_wall_texture(size):
-    img = Image.new("RGBA", (size, size), (68, 63, 72, 255))
-    draw = ImageDraw.Draw(img)
-
-    draw.rectangle([0, 0, size - 1, 2], fill=(112, 105, 118, 255))
-    draw.rectangle([0, size // 2, size - 1, size // 2 + 1], fill=(42, 38, 45, 255))
-    draw.rectangle([0, size - 2, size - 1, size - 1], fill=(35, 32, 38, 255))
-
-    mid_x = size // 2
-    draw.rectangle([mid_x, 2, mid_x + 1, size // 2], fill=(42, 38, 45, 255))
-    draw.rectangle([size // 4, size // 2 + 2, size // 4 + 1, size - 2], fill=(42, 38, 45, 255))
-    draw.rectangle([(size * 3) // 4, size // 2 + 2, (size * 3) // 4 + 1, size - 2], fill=(42, 38, 45, 255))
-
-    for y in range(3, size - 2, 4):
-        for x in range(2, size - 2, 5):
-            if (x + y) % 8 == 0:
-                draw.point((x, y), fill=(86, 80, 92, 255))
-            elif (x * y) % 7 == 0:
-                draw.point((x, y), fill=(52, 48, 56, 255))
-
-    return arcade.Texture(img)
-
-
-def make_floor_texture(size):
-    img = Image.new("RGBA", (size, size), (96, 86, 76, 255))
-    draw = ImageDraw.Draw(img)
-
-    draw.rectangle([0, 0, size - 1, size - 1], outline=(66, 59, 52, 255))
-    draw.line([1, 1, size - 2, 1], fill=(118, 107, 95, 255))
-    draw.line([1, 1, 1, size - 2], fill=(112, 101, 90, 255))
-
-    draw.point((12, 14), fill=(76, 68, 60, 255))
-    draw.point((13, 14), fill=(76, 68, 60, 255))
-    draw.point((34, 31), fill=(114, 103, 91, 255))
-    draw.point((28, 38), fill=(76, 68, 60, 255))
-
-    return arcade.Texture(img)
-
-
-class Sword(arcade.Sprite):
-    def __init__(self):
-        super().__init__(scale=1)
-        self.texture = arcade.load_texture(":resources:images/space_shooter/laserBlue01.png")
-        self.center_x = 0
-        self.center_y = 0
-
-    def update(self, dt, x, y, lookleft, keys):
-        if lookleft is True:
-            self.center_x = x - 45
-        else:
-            self.center_x = x + 45
-        self.center_y = y - 10
-        if arcade.key.SPACE in keys:
-            arcade.draw_rect_filled(arcade.rect.XYWH(self.center_x - 40, self.center_y, 80 , 80), arcade.color.WHITE)
-
-
-class Player(arcade.Sprite):
-    def __init__(self, x, y, health, max_health):
-        super().__init__(scale=0.65)
-        self.center_x = x
-        self.center_y = y
-        self.health = health
-        self.max_health = max_health
-        self.speed = 200
-        self.look_left = False
-        self.sword = True
-
-        self.idle_right = arcade.load_texture(
-            ":resources:images/animated_characters/male_person/malePerson_idle.png"
-        )
-        self.walk_right = []
-        for i in range(8):
-            tex = arcade.load_texture(
-                f":resources:images/animated_characters/male_person/malePerson_walk{i}.png"
-            )
-            self.walk_right.append(tex)
-
-        self.idle_left = self.idle_right.flip_horizontally()
-        self.walk_left = []
-        for tex in self.walk_right:
-            self.walk_left.append(tex.flip_horizontally())
-
-        self.texture = self.idle_right
-        self.frame_num = 0
-        self.timer = 0.0
-
-    def move(self, dt, keys):
-        dx = 0
-        dy = 0
-
-        if arcade.key.LEFT in keys or arcade.key.A in keys:
-            dx -= 1
-        if arcade.key.RIGHT in keys or arcade.key.D in keys:
-            dx += 1
-        if arcade.key.UP in keys or arcade.key.W in keys:
-            dy += 1
-        if arcade.key.DOWN in keys or arcade.key.S in keys:
-            dy -= 1
-
-        if dx != 0 and dy != 0:
-            dx *= 0.7
-            dy *= 0.7
-
-        self.change_x = dx * self.speed * dt
-        self.change_y = dy * self.speed * dt
-
-        if dx < 0:
-            self.look_left = True
-        elif dx > 0:
-            self.look_left = False
-
-        is_moving = (dx != 0) or (dy != 0)
-        if is_moving:
-            self.timer += dt
-            if self.timer >= 0.1:
-                self.timer = 0.0
-                self.frame_num = (self.frame_num + 1) % len(self.walk_right)
-
-            if self.look_left:
-                self.texture = self.walk_left[self.frame_num]
-            else:
-                self.texture = self.walk_right[self.frame_num]
-        else:
-            self.frame_num = 0
-            self.timer = 0.0
-            if self.look_left:
-                self.texture = self.idle_left
-            else:
-                self.texture = self.idle_right
+from pyglet.graphics import Batch
+from camera import DeadzoneCamera
+from combat import Sword
+from config import ASSETS_DIR, COLS, DUNGEON_ASSETS, FULLSCREEN, HEIGHT, ROWS, TILE, TITLE, WIDTH
+from entities import Chest, Enemy, Player, Torch, find_safe_tile
+from rooms import rrandomroom
+from tiles import load_dungeon_tiles, load_tex, make_bar_texture, tile_hash, tile_to_world
 
 
 class GameWindow(arcade.Window):
     def __init__(self):
-        super().__init__(WIDTH, HEIGHT, TITLE)
-        arcade.set_background_color((24, 22, 26))
+        super().__init__(WIDTH, HEIGHT, TITLE, fullscreen=FULLSCREEN)
+        arcade.set_background_color((18, 17, 22))
         self.keys = set()
+        self.mouse_attack = False
+        self.batch = Batch()
+        self.gameover_batch = Batch()
+        self.game_over = False
+        self.kills = 0
+        self.floor_num = 1
+        self.room_warning_timer = 0.0
+
+        self.world_camera = DeadzoneCamera(WIDTH, HEIGHT)
+        self.gui_camera = arcade.Camera2D()
+
+        self.floor_variants, self.wall_variants = load_dungeon_tiles(TILE)
+
+        skull_path = DUNGEON_ASSETS / "2" / "Character_animation" / "monsters_idle" / "skull" / "v1" / "skull_v1_1.png"
+        self.skull_tex = arcade.load_texture(str(skull_path)) if skull_path.exists() else None
+        self.gameover_sprites = arcade.SpriteList()
+        if self.skull_tex is not None:
+            skull_spr = arcade.Sprite(self.skull_tex, scale=6.0)
+            skull_spr.center_x = WIDTH // 2
+            skull_spr.center_y = HEIGHT // 2 + 45
+            self.gameover_sprites.append(skull_spr)
+
         self.walls = arcade.SpriteList(use_spatial_hash=True)
         self.floors = arcade.SpriteList()
+        self.torches = arcade.SpriteList()
         self.players = arcade.SpriteList()
+        self.enemies = arcade.SpriteList()
+        self.chests = arcade.SpriteList()
+        self.hp_line = arcade.SpriteList()
+        self.mana_line = arcade.SpriteList()
         self.weapons = arcade.SpriteList()
-        self.sword = Sword()
+        self.slots = arcade.SpriteList()
+        self.attributes = arcade.SpriteList()
+
+        self.sword = Sword(35, 0.35)
         self.weapons.append(self.sword)
 
-        wall_tex = make_wall_texture(TILE)
-        floor_tex = make_floor_texture(TILE)
+        self.rooms_count = random.randint(5, 9)
+        self.rooms_counter = 1
+        self.current_room_type = 1
+        self.current_room = rrandomroom(1)
 
-        rows = len(ROOM)
-        cols = len(ROOM[0])
-
-        for r in range(rows):
-            for c in range(cols):
-                cell = ROOM[rows - 1 - r][c]
-                cx = c * TILE + TILE // 2
-                cy = r * TILE + TILE // 2
-
-                if cell == "#":
-                    wall = arcade.Sprite(wall_tex)
-                    wall.center_x = cx
-                    wall.center_y = cy
-                    self.walls.append(wall)
-                else:
-                    floor = arcade.Sprite(floor_tex)
-                    floor.center_x = cx
-                    floor.center_y = cy
-                    self.floors.append(floor)
-
-        self.player = Player(WIDTH // 2, HEIGHT // 2, 100, 100)
+        sr, sc = find_safe_tile(self.current_room, ROWS // 2, COLS // 2)
+        self.player = Player(*tile_to_world(sr, sc), 100, 100, 100, 100)
         self.players.append(self.player)
+
+        self._init_hud()
         self.physics = arcade.PhysicsEngineSimple(self.player, self.walls)
+
+    def _init_hud(self):
+        self.hp_line.append(arcade.Sprite(make_bar_texture(1.0, (255, 0, 0))))
+        self.hp_line[0].center_x, self.hp_line[0].center_y = 96, HEIGHT - 22
+
+        self.mana_line.append(arcade.Sprite(make_bar_texture(1.0, (50, 50, 210))))
+        self.mana_line[0].center_x, self.mana_line[0].center_y = 96, HEIGHT - 47
+
+        self.fonts_hp = arcade.Text("", 30, HEIGHT - 28, arcade.color.WHITE, 10, bold=True, batch=self.batch)
+        self.fonts_mana = arcade.Text("", 30, HEIGHT - 53, arcade.color.WHITE, 10, bold=True, batch=self.batch)
+        self.fonts_room = arcade.Text("", WIDTH - 330, HEIGHT - 28, arcade.color.WHITE, 11, bold=True, batch=self.batch)
+        self.fonts_status = arcade.Text("", WIDTH // 2 - 150, HEIGHT - 82, arcade.color.GOLD, 12, bold=True, batch=self.batch)
+        self.fonts_gameover = arcade.Text(
+            "", WIDTH // 2 - 210, HEIGHT // 2 - 65, arcade.color.WHITE, 20, bold=True, batch=self.gameover_batch
+        )
+
+        for i, fname in enumerate([
+            "Strength_attribute_symbol.webp",
+            "Agility_attribute_symbol.webp",
+            "Intelligence_attribute_symbol.webp",
+        ]):
+            spr = arcade.Sprite(load_tex(ASSETS_DIR / "images" / fname), scale=0.45)
+            spr.center_x = 196
+            spr.center_y = HEIGHT - 18 - i * 22
+            self.attributes.append(spr)
+
+        self.fonts_str = arcade.Text("1", 212, HEIGHT - 24, arcade.color.WHITE, 10, bold=True, batch=self.batch)
+        self.fonts_agi = arcade.Text("1", 212, HEIGHT - 46, arcade.color.WHITE, 10, bold=True, batch=self.batch)
+        self.fonts_int = arcade.Text("1", 212, HEIGHT - 68, arcade.color.WHITE, 10, bold=True, batch=self.batch)
+
+        for i in range(6):
+            img = Image.new("RGBA", (48, 48), (30, 30, 30, 210))
+            ImageDraw.Draw(img).rectangle((0, 0, 47, 47), outline=(90, 90, 100, 255))
+            slot = arcade.Sprite(arcade.Texture(img))
+            slot.center_x = WIDTH // 2 - 120 + i * 50
+            slot.center_y = 32
+            self.slots.append(slot)
+
+    def _spawn_combat_pack(self):
+        pool = ["skeleton1", "skeleton2", "zombie", "skull", "vampire"]
+        weights = [26, 18, 16, 24, 16]
+        for kind in random.choices(pool, weights=weights, k=random.randint(4, 6)):
+            self.enemies.append(Enemy(self.walls, self.current_room, kind=kind, floor_scale=self.floor_num))
+
+    def setup(self, entry_side=None):
+        self.walls = arcade.SpriteList(use_spatial_hash=True)
+        self.floors = arcade.SpriteList()
+        self.torches = arcade.SpriteList()
+        self.enemies = arcade.SpriteList()
+        self.chests = arcade.SpriteList()
+
+        for r in range(ROWS):
+            for c in range(COLS):
+                cell = self.current_room[r][c]
+                cx, cy = tile_to_world(r, c)
+                if cell == "#":
+                    spr = arcade.Sprite(self.wall_variants[tile_hash(r, c, 11) % len(self.wall_variants)])
+                    spr.center_x, spr.center_y = cx, cy
+                    self.walls.append(spr)
+                else:
+                    spr = arcade.Sprite(self.floor_variants[tile_hash(r, c, 3) % len(self.floor_variants)])
+                    spr.center_x, spr.center_y = cx, cy
+                    self.floors.append(spr)
+
+        for tr, tc in ((1, 3), (1, COLS - 4), (ROWS - 2, 3), (ROWS - 2, COLS - 4)):
+            self.torches.append(Torch(*tile_to_world(tr, tc)))
+
+        entry_map = {
+            "left": (ROWS // 2, 2),
+            "right": (ROWS // 2, COLS - 3),
+            "bottom": (ROWS - 3, COLS // 2),
+            "top": (2, COLS // 2),
+        }
+        sr, sc = find_safe_tile(self.current_room, *entry_map.get(entry_side, (ROWS // 2, COLS // 2)))
+        self.player.center_x, self.player.center_y = tile_to_world(sr, sc)
+
+        if self.current_room_type == 1:
+            self._spawn_combat_pack()
+        elif self.current_room_type == 2:
+            cr, cc = find_safe_tile(self.current_room, ROWS // 2, COLS // 2)
+            self.chests.append(Chest(*tile_to_world(cr, cc)))
+        elif self.current_room_type == 3:
+            self.enemies.append(Enemy(self.walls, self.current_room, kind="vampire", is_boss=True, floor_scale=self.floor_num))
+            self.enemies.append(Enemy(self.walls, self.current_room, kind="skull", floor_scale=self.floor_num))
+            self.enemies.append(Enemy(self.walls, self.current_room, kind="skull", floor_scale=self.floor_num))
+
+        self.physics = arcade.PhysicsEngineSimple(self.player, self.walls)
+        self.world_camera.snap_to(self.player.center_x, self.player.center_y)
 
     def on_key_press(self, key, modifiers):
         self.keys.add(key)
+        if key == arcade.key.ESCAPE:
+            self.close()
+            return
+        if key == arcade.key.F11:
+            self.set_fullscreen(not self.fullscreen)
+            return
+        if key == arcade.key.R and self.game_over:
+            self.reset_game()
+            return
+        if key == arcade.key.E:
+            for chest in self.chests:
+                if not chest.opened and arcade.get_distance_between_sprites(self.player, chest) < 90:
+                    chest.opened = True
+                    self.player.health = min(self.player.max_health, self.player.health + 25)
+                    self.player.strength += 1
 
     def on_key_release(self, key, modifiers):
         self.keys.discard(key)
 
+    def on_mouse_press(self, x, y, button, modifiers):
+        if button == arcade.MOUSE_BUTTON_LEFT and not self.game_over:
+            self.mouse_attack = True
+            wx, _ = self.world_camera.screen_to_world(x, y)
+            if wx < self.player.center_x - 10:
+                self.player.look_left = True
+            elif wx > self.player.center_x + 10:
+                self.player.look_left = False
+
+    def on_mouse_release(self, x, y, button, modifiers):
+        if button == arcade.MOUSE_BUTTON_LEFT:
+            self.mouse_attack = False
+
+    def reset_game(self):
+        self.keys.clear()
+        self.mouse_attack = False
+        self.game_over = False
+        self.kills = 0
+        self.floor_num = 1
+        self.room_warning_timer = 0.0
+        self.fonts_gameover.text = ""
+        self.rooms_count = random.randint(5, 9)
+        self.rooms_counter = 1
+        self.current_room_type = 1
+        self.current_room = rrandomroom(1)
+        self.players.clear()
+        sr, sc = find_safe_tile(self.current_room, ROWS // 2, COLS // 2)
+        self.player = Player(*tile_to_world(sr, sc), 100, 100, 100, 100)
+        self.players.append(self.player)
+        self.setup()
+
     def on_update(self, delta_time):
+        if self.player.health <= 0:
+            self.game_over = True
+            self.fonts_gameover.text = f"GAME OVER  |  Kills: {self.kills}  |  Press R"
+            return
+
+        if self.room_warning_timer > 0:
+            self.room_warning_timer = max(0.0, self.room_warning_timer - delta_time)
+            self.fonts_status.text = "Kill all enemies to leave!"
+        else:
+            self.fonts_status.text = ""
+
+        for enemy in list(self.enemies):
+            if enemy.health <= 0:
+                enemy.remove_from_sprite_lists()
+                self.kills += 1
+
         self.player.move(delta_time, self.keys)
-        self.weapons.update(delta_time, self.player.center_x, self.player.center_y, self.player.look_left, self.keys)
         self.physics.update()
+        self.world_camera.update(delta_time, self.player.center_x, self.player.center_y)
+
+        self.sword.update_sword(
+            delta_time,
+            self.player.center_x,
+            self.player.center_y,
+            self.player.look_left,
+            self.keys,
+            self.mouse_attack,
+            self.enemies,
+            self.current_room,
+        )
+        for enemy in self.enemies:
+            enemy.update_enemy(delta_time, self.player.center_x, self.player.center_y, self.players)
+        for chest in self.chests:
+            chest.update_chest(delta_time)
+        for torch in self.torches:
+            torch.update_torch(delta_time)
+
+        self.fonts_hp.text = f"HP {int(self.player.health)}/{int(self.player.max_health)}"
+        self.fonts_mana.text = f"MP {int(self.player.mana)}/{int(self.player.max_mana)}"
+        room_label = {1: "Combat", 2: "Treasure", 3: "BOSS"}[self.current_room_type]
+        self.fonts_room.text = f"F{self.floor_num} | Room {self.rooms_counter}/{self.rooms_count} ({room_label}) | Kills: {self.kills}"
+
+        self.hp_line.clear()
+        hp_spr = arcade.Sprite(make_bar_texture(self.player.health / max(1, self.player.max_health), (255, 0, 0)))
+        hp_spr.center_x, hp_spr.center_y = 96, HEIGHT - 22
+        self.hp_line.append(hp_spr)
+
+        self.mana_line.clear()
+        mana_spr = arcade.Sprite(make_bar_texture(self.player.mana / max(1, self.player.max_mana), (50, 50, 210)))
+        mana_spr.center_x, mana_spr.center_y = 96, HEIGHT - 47
+        self.mana_line.append(mana_spr)
+
+        self.fonts_str.text = str(self.player.strength)
+        self.fonts_agi.text = str(self.player.agility)
+        self.fonts_int.text = str(self.player.intelligence)
+
+        if self.player.center_x < 0 or self.player.center_x > WIDTH or self.player.center_y < 0 or self.player.center_y > HEIGHT:
+            if len(self.enemies) > 0:
+                sr, sc = find_safe_tile(self.current_room, ROWS // 2, COLS // 2)
+                self.player.center_x, self.player.center_y = tile_to_world(sr, sc)
+                self.room_warning_timer = 1.5
+                return
+
+            if self.player.center_x < 0:
+                entry_side = "right"
+            elif self.player.center_x > WIDTH:
+                entry_side = "left"
+            elif self.player.center_y < 0:
+                entry_side = "top"
+            else:
+                entry_side = "bottom"
+
+            if self.rooms_counter >= self.rooms_count:
+                self.floor_num = min(25, self.floor_num + 1)
+                self.rooms_count = random.randint(5, 9)
+                self.rooms_counter = 1
+                self.current_room_type = 1
+            else:
+                self.rooms_counter += 1
+                self.current_room_type = (
+                    3
+                    if self.rooms_counter == self.rooms_count
+                    else random.choice([1, 1, 1, 1, 1, 1, 1, 1, 2])
+                )
+
+            self.current_room = rrandomroom(self.current_room_type)
+            self.setup(entry_side=entry_side)
 
     def on_draw(self):
         self.clear()
+
+        self.world_camera.use()
         self.floors.draw()
         self.walls.draw()
-        self.weapons.draw()
+        self.torches.draw()
+        self.chests.draw()
+        self.enemies.draw()
         self.players.draw()
+        self.weapons.draw()
+        self.sword.draw_slash()
+
+        self.gui_camera.use()
+        self.hp_line.draw()
+        self.mana_line.draw()
+        self.attributes.draw()
+        self.slots.draw()
+        self.batch.draw()
+
+        if self.game_over:
+            arcade.draw_lrbt_rectangle_filled(0, WIDTH, 0, HEIGHT, (10, 8, 12, 210))
+            self.gameover_sprites.draw()
+            self.gameover_batch.draw()
 
 
 def main():
-    GameWindow()
+    window = GameWindow()
+    window.setup()
     arcade.run()
 
 
